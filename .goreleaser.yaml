@@ -1,13 +1,13 @@
 version: 2
-project_name: gh-tag
+project_name: gh-package
 
 before:
   hooks:
     - go mod tidy
 
 builds:
-  - id: gh-tag
-    binary: gh-tag
+  - id: gh-package
+    binary: gh-package
     main: .
     env:
       - CGO_ENABLED=0
@@ -22,7 +22,7 @@ builds:
       - -s -w
 
 archives:
-  - id: gh-tag
+  - id: gh-package
     formats:
       - tar.gz
       - binary
@@ -43,4 +43,4 @@ release:
   prerelease: auto
   github:
     owner: givensuman
-    name: gh-tag
+    name: gh-package

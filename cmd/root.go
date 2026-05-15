@@ -26,8 +26,8 @@ const (
 	OwnerUser
 )
 
-// kind returns the OwnerKind of an OwnerContext.
-func (o OwnerContext) kind() OwnerKind {
+// Kind returns the OwnerKind of an OwnerContext.
+func (o OwnerContext) Kind() OwnerKind {
 	switch {
 	case o.Org != "":
 		return OwnerOrg
