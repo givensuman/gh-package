@@ -20,9 +20,7 @@ Owner context flags (mutually exclusive, both optional):
 - `--user <username>` — target a specific user's packages
 - (neither) — target the authenticated user's packages
 
-### list
-
-List packages:
+### List packages
 
 ```bash
 gh package list --type npm
@@ -38,18 +36,14 @@ gh package list --type npm --versions-of my-package
 gh package list --type npm --versions-of my-package --state deleted
 ```
 
-### view
-
-View a package:
+### View a package
 
 ```bash
 gh package view my-package --type npm
 gh package view my-package --type npm --version 12345
 ```
 
-### delete
-
-Delete a package:
+### Delete a package
 
 ```bash
 gh package delete my-package --type npm
@@ -57,11 +51,15 @@ gh package delete my-package --type npm --confirm
 gh package delete my-package --type npm --version 12345
 ```
 
-### restore
+### Restore a deleted package
 
-Restore a deleted package (within 30-day window):
+Package restoration only works within a 30-day window.
 
 ```bash
 gh package restore my-package --type npm
 gh package restore my-package --type npm --version 12345
 ```
+
+## License
+
+[MIT](./LICENSE)
