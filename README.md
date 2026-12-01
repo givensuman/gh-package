@@ -10,6 +10,22 @@ A GitHub CLI extension for managing GitHub Packages.
 gh extension install givensuman/gh-package
 ```
 
+## Authentication
+
+The token from `gh auth login` has no package scopes by default, so commands fail with HTTP 403 until you add them:
+
+```bash
+gh auth refresh -h github.com -s read:packages,write:packages,delete:packages
+```
+
+| Command | Required scopes |
+| --- | --- |
+| `list`, `view` | `read:packages` |
+| `delete` | `read:packages`, `delete:packages` |
+| `restore` | `read:packages`, `write:packages` |
+
+If you authenticate with `GH_TOKEN`, use a personal access token that has these scopes.
+
 ## Usage
 
 All commands require `--type` / `-t` with one of: `npm`, `maven`, `rubygems`, `docker`, `nuget`, `container`

@@ -3,6 +3,7 @@ package api
 
 import (
 	"fmt"
+	"net/url"
 
 	"github.com/cli/go-gh/v2/pkg/api"
 )
@@ -82,7 +83,7 @@ func GetPackageForOrg(org, packageType, packageName string) (Package, error) {
 	}
 
 	var pkg Package
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s", org, packageType, packageName)
+	path := fmt.Sprintf("orgs/%s/packages/%s/%s", org, packageType, url.PathEscape(packageName))
 	if err := client.Get(path, &pkg); err != nil {
 		return Package{}, fmt.Errorf("get org package: %w", err)
 	}
@@ -97,7 +98,7 @@ func DeletePackageForOrg(org, packageType, packageName string) error {
 		return err
 	}
 
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s", org, packageType, packageName)
+	path := fmt.Sprintf("orgs/%s/packages/%s/%s", org, packageType, url.PathEscape(packageName))
 	if err := client.Delete(path, nil); err != nil {
 		return fmt.Errorf("delete org package: %w", err)
 	}
@@ -112,7 +113,7 @@ func RestorePackageForOrg(org, packageType, packageName string) error {
 		return err
 	}
 
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s/restore", org, packageType, packageName)
+	path := fmt.Sprintf("orgs/%s/packages/%s/%s/restore", org, packageType, url.PathEscape(packageName))
 	if err := client.Post(path, nil, nil); err != nil {
 		return fmt.Errorf("restore org package: %w", err)
 	}
@@ -133,7 +134,7 @@ func ListPackageVersionsForOrg(org, packageType, packageName, state string, limi
 
 	for len(all) < limit {
 		var pageVers []PackageVersion
-		path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions?per_page=%d&page=%d", org, packageType, packageName, perPage, page)
+		path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions?per_page=%d&page=%d", org, packageType, url.PathEscape(packageName), perPage, page)
 		if state != "" {
 			path += "&state=" + state
 		}
@@ -167,7 +168,7 @@ func GetPackageVersionForOrg(org, packageType, packageName string, versionID int
 	}
 
 	var ver PackageVersion
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions/%d", org, packageType, packageName, versionID)
+	path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions/%d", org, packageType, url.PathEscape(packageName), versionID)
 	if err := client.Get(path, &ver); err != nil {
 		return PackageVersion{}, fmt.Errorf("get org package version: %w", err)
 	}
@@ -181,7 +182,7 @@ func DeletePackageVersionForOrg(org, packageType, packageName string, versionID 
 	if err != nil {
 		return err
 	}
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions/%d", org, packageType, packageName, versionID)
+	path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions/%d", org, packageType, url.PathEscape(packageName), versionID)
 	if err := client.Delete(path, nil); err != nil {
 		return fmt.Errorf("delete org package version: %w", err)
 	}
@@ -195,7 +196,7 @@ func RestorePackageVersionForOrg(org, packageType, packageName string, versionID
 		return err
 	}
 
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions/%d/restore", org, packageType, packageName, versionID)
+	path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions/%d/restore", org, packageType, url.PathEscape(packageName), versionID)
 	if err := client.Post(path, nil, nil); err != nil {
 		return fmt.Errorf("restore org package version: %w", err)
 	}
@@ -261,7 +262,7 @@ func GetPackageForUser(username, packageType, packageName string) (Package, erro
 
 	base := userPackagesBase(username)
 	var pkg Package
-	path := fmt.Sprintf("%s/packages/%s/%s", base, packageType, packageName)
+	path := fmt.Sprintf("%s/packages/%s/%s", base, packageType, url.PathEscape(packageName))
 	if err := client.Get(path, &pkg); err != nil {
 		return Package{}, fmt.Errorf("get user package: %w", err)
 	}
@@ -277,7 +278,7 @@ func DeletePackageForUser(username, packageType, packageName string) error {
 	}
 
 	base := userPackagesBase(username)
-	path := fmt.Sprintf("%s/packages/%s/%s", base, packageType, packageName)
+	path := fmt.Sprintf("%s/packages/%s/%s", base, packageType, url.PathEscape(packageName))
 	if err := client.Delete(path, nil); err != nil {
 		return fmt.Errorf("delete user package: %w", err)
 	}
@@ -293,7 +294,7 @@ func RestorePackageForUser(username, packageType, packageName string) error {
 	}
 
 	base := userPackagesBase(username)
-	path := fmt.Sprintf("%s/packages/%s/%s/restore", base, packageType, packageName)
+	path := fmt.Sprintf("%s/packages/%s/%s/restore", base, packageType, url.PathEscape(packageName))
 	if err := client.Post(path, nil, nil); err != nil {
 		return fmt.Errorf("restore user package: %w", err)
 	}
@@ -315,7 +316,7 @@ func ListPackageVersionsForUser(username, packageType, packageName, state string
 
 	for len(all) < limit {
 		var pageVers []PackageVersion
-		path := fmt.Sprintf("%s/packages/%s/%s/versions?per_page=%d&page=%d", base, packageType, packageName, perPage, page)
+		path := fmt.Sprintf("%s/packages/%s/%s/versions?per_page=%d&page=%d", base, packageType, url.PathEscape(packageName), perPage, page)
 		if state != "" {
 			path += "&state=" + state
 		}
@@ -350,7 +351,7 @@ func GetPackageVersionForUser(username, packageType, packageName string, version
 
 	base := userPackagesBase(username)
 	var ver PackageVersion
-	path := fmt.Sprintf("%s/packages/%s/%s/versions/%d", base, packageType, packageName, versionID)
+	path := fmt.Sprintf("%s/packages/%s/%s/versions/%d", base, packageType, url.PathEscape(packageName), versionID)
 	if err := client.Get(path, &ver); err != nil {
 		return PackageVersion{}, fmt.Errorf("get user package version: %w", err)
 	}
@@ -366,7 +367,7 @@ func DeletePackageVersionForUser(username, packageType, packageName string, vers
 	}
 
 	base := userPackagesBase(username)
-	path := fmt.Sprintf("%s/packages/%s/%s/versions/%d", base, packageType, packageName, versionID)
+	path := fmt.Sprintf("%s/packages/%s/%s/versions/%d", base, packageType, url.PathEscape(packageName), versionID)
 	if err := client.Delete(path, nil); err != nil {
 		return fmt.Errorf("delete user package version: %w", err)
 	}
@@ -382,7 +383,7 @@ func RestorePackageVersionForUser(username, packageType, packageName string, ver
 	}
 
 	base := userPackagesBase(username)
-	path := fmt.Sprintf("%s/packages/%s/%s/versions/%d/restore", base, packageType, packageName, versionID)
+	path := fmt.Sprintf("%s/packages/%s/%s/versions/%d/restore", base, packageType, url.PathEscape(packageName), versionID)
 	if err := client.Post(path, nil, nil); err != nil {
 		return fmt.Errorf("restore user package version: %w", err)
 	}

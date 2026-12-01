@@ -2,8 +2,13 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
+	"os"
+	"strings"
 
+	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/spf13/cobra"
 )
 
@@ -42,6 +47,8 @@ var rootCmd = &cobra.Command{
 	Use:   "gh-package",
 	Short: "Manage GitHub Packages",
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+		cmd.SilenceUsage = true
+
 		if rootOrg != "" && rootUser != "" {
 			return fmt.Errorf("--org and --user are mutually exclusive")
 		}
@@ -57,7 +64,36 @@ func CurrentOwner() OwnerContext {
 
 // Execute runs the root command.
 func Execute() error {
-	return rootCmd.Execute()
+	cmd, err := rootCmd.ExecuteC()
+	if hint := scopeHint(cmd.Name(), err); hint != "" {
+		fmt.Fprintln(os.Stderr, hint)
+	}
+	return err
+}
+
+// requiredScopes lists the token scopes each subcommand needs. The default
+// `gh auth login` token includes none of the package scopes.
+var requiredScopes = map[string]string{
+	"list":    "read:packages",
+	"view":    "read:packages",
+	"delete":  "read:packages,delete:packages",
+	"restore": "read:packages,write:packages",
+}
+
+// scopeHint returns advice for fixing a missing-scope error, or "" if err
+// is not one.
+func scopeHint(command string, err error) string {
+	var httpErr *api.HTTPError
+	if !errors.As(err, &httpErr) || httpErr.StatusCode != http.StatusForbidden || !strings.Contains(httpErr.Message, "scope") {
+		return ""
+	}
+
+	scopes, ok := requiredScopes[command]
+	if !ok {
+		return ""
+	}
+
+	return fmt.Sprintf("\nYour gh token is missing a required scope. To add it, run:\n\n  gh auth refresh -h %s -s %s", strings.TrimPrefix(httpErr.RequestURL.Hostname(), "api."), scopes)
 }
 
 func init() {
