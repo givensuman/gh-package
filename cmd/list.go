@@ -18,6 +18,10 @@ func isValidPackageType(t string) bool {
 	return slices.Contains(validPackageTypes, t)
 }
 
+func isOneOf(value string, allowed ...string) bool {
+	return slices.Contains(allowed, value)
+}
+
 func newListCmd() *cobra.Command {
 	var pkgType string
 	var limit int
@@ -42,6 +46,14 @@ func newListCmd() *cobra.Command {
 				return fmt.Errorf("--limit must be greater than 0")
 			}
 
+			if !isOneOf(visibility, "", "public", "private", "internal") {
+				return fmt.Errorf("invalid --visibility %q: must be public, private, or internal", visibility)
+			}
+
+			if !isOneOf(state, "active", "deleted") {
+				return fmt.Errorf("invalid --state %q: must be active or deleted", state)
+			}
+
 			owner := CurrentOwner()
 
 			if versionsOf != "" {
@@ -62,14 +74,7 @@ func newListCmd() *cobra.Command {
 }
 
 func listPackages(owner OwnerContext, pkgType, visibility string, limit int, outputJSON bool) error {
-	var pkgs []api.Package
-	var err error
-
-	if owner.Org != "" {
-		pkgs, err = api.ListPackagesForOrg(owner.Org, pkgType, visibility, limit)
-	} else {
-		pkgs, err = api.ListPackagesForUser(owner.User, pkgType, visibility, limit)
-	}
+	pkgs, err := api.ListPackages(owner.API(), pkgType, visibility, limit)
 	if err != nil {
 		return err
 	}
@@ -95,14 +100,7 @@ func listPackages(owner OwnerContext, pkgType, visibility string, limit int, out
 }
 
 func listVersions(owner OwnerContext, pkgType, packageName, state string, limit int, outputJSON bool) error {
-	var vers []api.PackageVersion
-	var err error
-
-	if owner.Kind() == OwnerOrg {
-		vers, err = api.ListPackageVersionsForOrg(owner.Org, pkgType, packageName, state, limit)
-	} else {
-		vers, err = api.ListPackageVersionsForUser(owner.User, pkgType, packageName, state, limit)
-	}
+	vers, err := api.ListPackageVersions(owner.API(), pkgType, packageName, state, limit)
 	if err != nil {
 		return err
 	}
