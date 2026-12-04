@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/cli/go-gh/v2/pkg/api"
+	packages "github.com/givensuman/gh-package/api"
 	"github.com/spf13/cobra"
 )
 
@@ -43,9 +44,13 @@ func (o OwnerContext) Kind() OwnerKind {
 	}
 }
 
+// version is set at release time with -ldflags.
+var version = "dev"
+
 var rootCmd = &cobra.Command{
-	Use:   "gh-package",
-	Short: "Manage GitHub Packages",
+	Use:     "gh-package",
+	Version: version,
+	Short:   "Manage GitHub Packages",
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		cmd.SilenceUsage = true
 
@@ -55,6 +60,11 @@ var rootCmd = &cobra.Command{
 
 		return nil
 	},
+}
+
+// API returns the owner in the form the api package takes.
+func (o OwnerContext) API() packages.Owner {
+	return packages.Owner{Org: o.Org, User: o.User}
 }
 
 // CurrentOwner returns the OwnerContext from the persistent flags.

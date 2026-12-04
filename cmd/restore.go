@@ -42,13 +42,7 @@ func newRestoreCmd() *cobra.Command {
 }
 
 func restorePackage(owner OwnerContext, pkgType, packageName string) error {
-	var err error
-	if owner.Kind() == OwnerOrg {
-		err = api.RestorePackageForOrg(owner.Org, pkgType, packageName)
-	} else {
-		err = api.RestorePackageForUser(owner.User, pkgType, packageName)
-	}
-	if err != nil {
+	if err := api.RestorePackage(owner.API(), pkgType, packageName); err != nil {
 		return fmt.Errorf("restore package: %w", err)
 	}
 
@@ -57,13 +51,7 @@ func restorePackage(owner OwnerContext, pkgType, packageName string) error {
 }
 
 func restoreVersion(owner OwnerContext, pkgType, packageName string, versionID int) error {
-	var err error
-	if owner.Kind() == OwnerOrg {
-		err = api.RestorePackageVersionForOrg(owner.Org, pkgType, packageName, versionID)
-	} else {
-		err = api.RestorePackageVersionForUser(owner.User, pkgType, packageName, versionID)
-	}
-	if err != nil {
+	if err := api.RestorePackageVersion(owner.API(), pkgType, packageName, versionID); err != nil {
 		return fmt.Errorf("restore package version: %w", err)
 	}
 

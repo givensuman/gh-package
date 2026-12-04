@@ -10,7 +10,7 @@ import (
 
 func newDeleteCmd() *cobra.Command {
 	var pkgType string
-	var confirm bool
+	var skipPrompt bool
 	var versionID int
 
 	cmd := &cobra.Command{
@@ -29,18 +29,18 @@ func newDeleteCmd() *cobra.Command {
 			packageName := args[0]
 			owner := CurrentOwner()
 
-			if !confirm {
+			if !skipPrompt {
 				target := packageName
 				if versionID != 0 {
 					target = fmt.Sprintf("%s@%d", packageName, versionID)
 				}
 
-				fmt.Fprintf(os.Stderr, "Delete package %q? [y/N] ", target)
-				var response string
-				if _, err := fmt.Fscan(os.Stdin, &response); err != nil {
-					return fmt.Errorf("failed to read confirmation: %w", err)
+				ok, err := confirm(os.Stdin, os.Stderr, fmt.Sprintf("Delete package %q?", target))
+				if err != nil {
+					return err
 				}
-				if response != "y" && response != "Y" {
+
+				if !ok {
 					fmt.Println("Aborted.")
 					return nil
 				}
@@ -55,21 +55,14 @@ func newDeleteCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringVarP(&pkgType, "type", "t", "", "Package type (npm, maven, rubygems, docker, nuget, container)")
-	cmd.Flags().BoolVarP(&confirm, "confirm", "y", false, "Skip confirmation prompt")
+	cmd.Flags().BoolVarP(&skipPrompt, "confirm", "y", false, "Skip confirmation prompt")
 	cmd.Flags().IntVar(&versionID, "version", 0, "Delete a specific version by integer ID")
 
 	return cmd
 }
 
 func deletePackage(owner OwnerContext, pkgType, packageName string) error {
-	var err error
-	if owner.Kind() == OwnerOrg {
-		err = api.DeletePackageForOrg(owner.Org, pkgType, packageName)
-	} else {
-		err = api.DeletePackageForUser(owner.User, pkgType, packageName)
-	}
-
-	if err != nil {
+	if err := api.DeletePackage(owner.API(), pkgType, packageName); err != nil {
 		return fmt.Errorf("delete package: %w", err)
 	}
 
@@ -78,14 +71,7 @@ func deletePackage(owner OwnerContext, pkgType, packageName string) error {
 }
 
 func deleteVersion(owner OwnerContext, pkgType, packageName string, versionID int) error {
-	var err error
-	if owner.Kind() == OwnerOrg {
-		err = api.DeletePackageVersionForOrg(owner.Org, pkgType, packageName, versionID)
-	} else {
-		err = api.DeletePackageVersionForUser(owner.User, pkgType, packageName, versionID)
-	}
-
-	if err != nil {
+	if err := api.DeletePackageVersion(owner.API(), pkgType, packageName, versionID); err != nil {
 		return fmt.Errorf("delete package version: %w", err)
 	}
 

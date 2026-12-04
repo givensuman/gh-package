@@ -4,6 +4,7 @@ package api
 import (
 	"fmt"
 	"net/url"
+	"strconv"
 
 	"github.com/cli/go-gh/v2/pkg/api"
 )
@@ -30,363 +31,163 @@ type PackageVersion struct {
 	DeletedAt string `json:"deleted_at,omitempty"`
 }
 
-func newClient() (*api.RESTClient, error) {
-	return api.DefaultRESTClient()
+// newClient is replaced in tests.
+var newClient = api.DefaultRESTClient
+
+// Owner identifies whose packages to operate on. The zero value is the
+// authenticated user. Set at most one field.
+type Owner struct {
+	Org  string
+	User string
 }
 
-// ListPackagesForOrg returns up to limit packages of the given type
-// for an organization.
-func ListPackagesForOrg(org, packageType, visibility string, limit int) ([]Package, error) {
-	client, err := newClient()
-	if err != nil {
-		return nil, err
-	}
-
-	var all []Package
-	page := 1
-	perPage := 100
-
-	for len(all) < limit {
-		var pagePkgs []Package
-		path := fmt.Sprintf("orgs/%s/packages?package_type=%s&per_page=%d&page=%d", org, packageType, perPage, page)
-
-		if visibility != "" {
-			path += "&visibility=" + visibility
-		}
-
-		if err := client.Get(path, &pagePkgs); err != nil {
-			return nil, fmt.Errorf("list org packages: %w", err)
-		}
-
-		if len(pagePkgs) == 0 {
-			break
-		}
-
-		for _, p := range pagePkgs {
-			all = append(all, p)
-			if len(all) >= limit {
-				break
-			}
-		}
-
-		page++
-	}
-
-	return all, nil
-}
-
-// GetPackageForOrg fetches a single package by type and name for an org.
-func GetPackageForOrg(org, packageType, packageName string) (Package, error) {
-	client, err := newClient()
-	if err != nil {
-		return Package{}, err
-	}
-
-	var pkg Package
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s", org, packageType, url.PathEscape(packageName))
-	if err := client.Get(path, &pkg); err != nil {
-		return Package{}, fmt.Errorf("get org package: %w", err)
-	}
-
-	return pkg, nil
-}
-
-// DeletePackageForOrg deletes a package for an org.
-func DeletePackageForOrg(org, packageType, packageName string) error {
-	client, err := newClient()
-	if err != nil {
-		return err
-	}
-
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s", org, packageType, url.PathEscape(packageName))
-	if err := client.Delete(path, nil); err != nil {
-		return fmt.Errorf("delete org package: %w", err)
-	}
-
-	return nil
-}
-
-// RestorePackageForOrg restores a deleted package for an org.
-func RestorePackageForOrg(org, packageType, packageName string) error {
-	client, err := newClient()
-	if err != nil {
-		return err
-	}
-
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s/restore", org, packageType, url.PathEscape(packageName))
-	if err := client.Post(path, nil, nil); err != nil {
-		return fmt.Errorf("restore org package: %w", err)
-	}
-
-	return nil
-}
-
-// ListPackageVersionsForOrg returns versions of a package for an org.
-func ListPackageVersionsForOrg(org, packageType, packageName, state string, limit int) ([]PackageVersion, error) {
-	client, err := newClient()
-	if err != nil {
-		return nil, err
-	}
-
-	var all []PackageVersion
-	page := 1
-	perPage := 100
-
-	for len(all) < limit {
-		var pageVers []PackageVersion
-		path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions?per_page=%d&page=%d", org, packageType, url.PathEscape(packageName), perPage, page)
-		if state != "" {
-			path += "&state=" + state
-		}
-
-		if err := client.Get(path, &pageVers); err != nil {
-			return nil, fmt.Errorf("list org package versions: %w", err)
-		}
-
-		if len(pageVers) == 0 {
-			break
-		}
-
-		for _, v := range pageVers {
-			all = append(all, v)
-			if len(all) >= limit {
-				break
-			}
-		}
-
-		page++
-	}
-
-	return all, nil
-}
-
-// GetPackageVersionForOrg fetches a specific version by ID for an org.
-func GetPackageVersionForOrg(org, packageType, packageName string, versionID int) (PackageVersion, error) {
-	client, err := newClient()
-	if err != nil {
-		return PackageVersion{}, err
-	}
-
-	var ver PackageVersion
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions/%d", org, packageType, url.PathEscape(packageName), versionID)
-	if err := client.Get(path, &ver); err != nil {
-		return PackageVersion{}, fmt.Errorf("get org package version: %w", err)
-	}
-
-	return ver, nil
-}
-
-// DeletePackageVersionForOrg deletes a specific version for an org.
-func DeletePackageVersionForOrg(org, packageType, packageName string, versionID int) error {
-	client, err := newClient()
-	if err != nil {
-		return err
-	}
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions/%d", org, packageType, url.PathEscape(packageName), versionID)
-	if err := client.Delete(path, nil); err != nil {
-		return fmt.Errorf("delete org package version: %w", err)
-	}
-	return nil
-}
-
-// RestorePackageVersionForOrg restores a specific deleted version for an org.
-func RestorePackageVersionForOrg(org, packageType, packageName string, versionID int) error {
-	client, err := newClient()
-	if err != nil {
-		return err
-	}
-
-	path := fmt.Sprintf("orgs/%s/packages/%s/%s/versions/%d/restore", org, packageType, url.PathEscape(packageName), versionID)
-	if err := client.Post(path, nil, nil); err != nil {
-		return fmt.Errorf("restore org package version: %w", err)
-	}
-
-	return nil
-}
-
-// userPackagesBase returns the base URL path for user package operations.
-// If username is empty, uses the authenticated user endpoint (/user/...).
-func userPackagesBase(username string) string {
-	if username == "" {
+// base returns the API path prefix for the owner's packages.
+func (o Owner) base() string {
+	switch {
+	case o.Org != "":
+		return "orgs/" + url.PathEscape(o.Org)
+	case o.User != "":
+		return "users/" + url.PathEscape(o.User)
+	default:
 		return "user"
 	}
-	return "users/" + username
 }
 
-// ListPackagesForUser returns up to limit packages of the given type for a user.
-func ListPackagesForUser(username, packageType, visibility string, limit int) ([]Package, error) {
+// packagePath returns the API path of one package.
+func (o Owner) packagePath(packageType, packageName string) string {
+	return fmt.Sprintf("%s/packages/%s/%s", o.base(), url.PathEscape(packageType), url.PathEscape(packageName))
+}
+
+// versionPath returns the API path of one version of a package.
+func (o Owner) versionPath(packageType, packageName string, versionID int) string {
+	return fmt.Sprintf("%s/versions/%d", o.packagePath(packageType, packageName), versionID)
+}
+
+// list collects up to limit items from the paginated endpoint at path.
+func list[T any](path string, query url.Values, limit int) ([]T, error) {
 	client, err := newClient()
 	if err != nil {
 		return nil, err
 	}
 
-	base := userPackagesBase(username)
-	var all []Package
-	page := 1
-	perPage := 100
+	const perPage = 100
+	query.Set("per_page", strconv.Itoa(perPage))
 
-	for len(all) < limit {
-		var pagePkgs []Package
-		path := fmt.Sprintf("%s/packages?package_type=%s&per_page=%d&page=%d", base, packageType, perPage, page)
-		if visibility != "" {
-			path += "&visibility=" + visibility
+	var all []T
+	for page := 1; len(all) < limit; page++ {
+		query.Set("page", strconv.Itoa(page))
+
+		var items []T
+		if err := client.Get(path+"?"+query.Encode(), &items); err != nil {
+			return nil, err
 		}
 
-		if err := client.Get(path, &pagePkgs); err != nil {
-			return nil, fmt.Errorf("list user packages: %w", err)
-		}
-
-		if len(pagePkgs) == 0 {
+		all = append(all, items...)
+		if len(items) < perPage {
 			break
 		}
-
-		for _, p := range pagePkgs {
-			all = append(all, p)
-			if len(all) >= limit {
-				break
-			}
-		}
-
-		page++
 	}
 
-	return all, nil
+	return all[:min(len(all), limit)], nil
 }
 
-// GetPackageForUser fetches a single package by type and name for a user.
-func GetPackageForUser(username, packageType, packageName string) (Package, error) {
+func get[T any](path string) (T, error) {
+	var result T
+
 	client, err := newClient()
 	if err != nil {
-		return Package{}, err
+		return result, err
 	}
 
-	base := userPackagesBase(username)
-	var pkg Package
-	path := fmt.Sprintf("%s/packages/%s/%s", base, packageType, url.PathEscape(packageName))
-	if err := client.Get(path, &pkg); err != nil {
-		return Package{}, fmt.Errorf("get user package: %w", err)
+	err = client.Get(path, &result)
+
+	return result, err
+}
+
+func remove(path string) error {
+	client, err := newClient()
+	if err != nil {
+		return err
+	}
+
+	return client.Delete(path, nil)
+}
+
+func restore(path string) error {
+	client, err := newClient()
+	if err != nil {
+		return err
+	}
+
+	return client.Post(path+"/restore", nil, nil)
+}
+
+// ListPackages returns up to limit packages of the given type.
+func ListPackages(owner Owner, packageType, visibility string, limit int) ([]Package, error) {
+	query := url.Values{"package_type": {packageType}}
+	if visibility != "" {
+		query.Set("visibility", visibility)
+	}
+
+	pkgs, err := list[Package](owner.base()+"/packages", query, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list packages: %w", err)
+	}
+
+	return pkgs, nil
+}
+
+// GetPackage fetches a single package by type and name.
+func GetPackage(owner Owner, packageType, packageName string) (Package, error) {
+	pkg, err := get[Package](owner.packagePath(packageType, packageName))
+	if err != nil {
+		return Package{}, fmt.Errorf("get package: %w", err)
 	}
 
 	return pkg, nil
 }
 
-// DeletePackageForUser deletes a package for a user.
-func DeletePackageForUser(username, packageType, packageName string) error {
-	client, err := newClient()
-	if err != nil {
-		return err
-	}
-
-	base := userPackagesBase(username)
-	path := fmt.Sprintf("%s/packages/%s/%s", base, packageType, url.PathEscape(packageName))
-	if err := client.Delete(path, nil); err != nil {
-		return fmt.Errorf("delete user package: %w", err)
-	}
-
-	return nil
+// DeletePackage deletes a package.
+func DeletePackage(owner Owner, packageType, packageName string) error {
+	return remove(owner.packagePath(packageType, packageName))
 }
 
-// RestorePackageForUser restores a deleted package for a user.
-func RestorePackageForUser(username, packageType, packageName string) error {
-	client, err := newClient()
-	if err != nil {
-		return err
-	}
-
-	base := userPackagesBase(username)
-	path := fmt.Sprintf("%s/packages/%s/%s/restore", base, packageType, url.PathEscape(packageName))
-	if err := client.Post(path, nil, nil); err != nil {
-		return fmt.Errorf("restore user package: %w", err)
-	}
-
-	return nil
+// RestorePackage restores a deleted package.
+func RestorePackage(owner Owner, packageType, packageName string) error {
+	return restore(owner.packagePath(packageType, packageName))
 }
 
-// ListPackageVersionsForUser returns versions of a package for a user.
-func ListPackageVersionsForUser(username, packageType, packageName, state string, limit int) ([]PackageVersion, error) {
-	client, err := newClient()
+// ListPackageVersions returns up to limit versions of a package.
+func ListPackageVersions(owner Owner, packageType, packageName, state string, limit int) ([]PackageVersion, error) {
+	query := url.Values{}
+	if state != "" {
+		query.Set("state", state)
+	}
+
+	versions, err := list[PackageVersion](owner.packagePath(packageType, packageName)+"/versions", query, limit)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list package versions: %w", err)
 	}
 
-	base := userPackagesBase(username)
-	var all []PackageVersion
-	page := 1
-	perPage := 100
-
-	for len(all) < limit {
-		var pageVers []PackageVersion
-		path := fmt.Sprintf("%s/packages/%s/%s/versions?per_page=%d&page=%d", base, packageType, url.PathEscape(packageName), perPage, page)
-		if state != "" {
-			path += "&state=" + state
-		}
-
-		if err := client.Get(path, &pageVers); err != nil {
-			return nil, fmt.Errorf("list user package versions: %w", err)
-		}
-
-		if len(pageVers) == 0 {
-			break
-		}
-
-		for _, v := range pageVers {
-			all = append(all, v)
-			if len(all) >= limit {
-				break
-			}
-		}
-
-		page++
-	}
-
-	return all, nil
+	return versions, nil
 }
 
-// GetPackageVersionForUser fetches a specific version by ID for a user.
-func GetPackageVersionForUser(username, packageType, packageName string, versionID int) (PackageVersion, error) {
-	client, err := newClient()
+// GetPackageVersion fetches a specific version by ID.
+func GetPackageVersion(owner Owner, packageType, packageName string, versionID int) (PackageVersion, error) {
+	version, err := get[PackageVersion](owner.versionPath(packageType, packageName, versionID))
 	if err != nil {
-		return PackageVersion{}, err
+		return PackageVersion{}, fmt.Errorf("get package version: %w", err)
 	}
 
-	base := userPackagesBase(username)
-	var ver PackageVersion
-	path := fmt.Sprintf("%s/packages/%s/%s/versions/%d", base, packageType, url.PathEscape(packageName), versionID)
-	if err := client.Get(path, &ver); err != nil {
-		return PackageVersion{}, fmt.Errorf("get user package version: %w", err)
-	}
-
-	return ver, nil
+	return version, nil
 }
 
-// DeletePackageVersionForUser deletes a specific version for a user.
-func DeletePackageVersionForUser(username, packageType, packageName string, versionID int) error {
-	client, err := newClient()
-	if err != nil {
-		return err
-	}
-
-	base := userPackagesBase(username)
-	path := fmt.Sprintf("%s/packages/%s/%s/versions/%d", base, packageType, url.PathEscape(packageName), versionID)
-	if err := client.Delete(path, nil); err != nil {
-		return fmt.Errorf("delete user package version: %w", err)
-	}
-
-	return nil
+// DeletePackageVersion deletes a specific version.
+func DeletePackageVersion(owner Owner, packageType, packageName string, versionID int) error {
+	return remove(owner.versionPath(packageType, packageName, versionID))
 }
 
-// RestorePackageVersionForUser restores a specific deleted version for a user.
-func RestorePackageVersionForUser(username, packageType, packageName string, versionID int) error {
-	client, err := newClient()
-	if err != nil {
-		return err
-	}
-
-	base := userPackagesBase(username)
-	path := fmt.Sprintf("%s/packages/%s/%s/versions/%d/restore", base, packageType, url.PathEscape(packageName), versionID)
-	if err := client.Post(path, nil, nil); err != nil {
-		return fmt.Errorf("restore user package version: %w", err)
-	}
-
-	return nil
+// RestorePackageVersion restores a specific deleted version.
+func RestorePackageVersion(owner Owner, packageType, packageName string, versionID int) error {
+	return restore(owner.versionPath(packageType, packageName, versionID))
 }
